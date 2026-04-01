@@ -1,49 +1,119 @@
 document.addEventListener("DOMContentLoaded", () => {
 
-const API = '';   // ✅ FIXED (IMPORTANT)
+const API = '';
 let selectedFile = null;
-let currentLang  = 'en';
-let lastData     = null;
 
-// rest of your code SAME...
+// ✅ ELEMENTS
+const uploadBtn = document.getElementById("uploadBtn");
+const fileInput = document.getElementById("fileInput");
+const previewImg = document.getElementById("previewImg");
 
-// ── Analyze ──────────────────────────────────────────────
-async function analyze() {
-  if (!selectedFile) return;
+// ── CLICK UPLOAD BUTTON ─────────────────────────
+uploadBtn.addEventListener("click", () => {
+    fileInput.click();
+});
 
-  const btn = document.getElementById('analyzeBtn');
-  btn.disabled = true;
-  show('loading');
-  hide('resultCard');
-
-  const formData = new FormData();
-  formData.append('image', selectedFile);
-
-  try {
-    // ✅ FIXED HERE
-    const res  = await fetch(`/predict`, { method: 'POST', body: formData });
-    const data = await res.json();
-
-    if (!res.ok || !data.success) {
-      alert((currentLang === 'mr' ? 'त्रुटी: ' : 'Error: ') + (data.error || (currentLang === 'mr' ? 'काहीतरी चुकले.' : 'Something went wrong.')));
-      return;
+// ── FILE SELECT ─────────────────────────
+fileInput.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (file) {
+        handleFile(file);
     }
+});
 
-    lastData = data;
-    renderResult(data);
-    show('resultCard');
+// ── DRAG & DROP ─────────────────────────
+const zone = document.getElementById("uploadZone");
 
-  } catch (err) {
-    alert(currentLang === 'mr'
-      ? '❌ बॅकएंडशी कनेक्ट होता येत नाही.'
-      : '❌ Cannot reach backend.');
-    console.error(err);
-  } finally {
-    hide('loading');
-    btn.disabled = false;
-  }
+zone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+});
+
+zone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file) {
+        handleFile(file);
+    }
+});
+
+// ── HANDLE FILE ─────────────────────────
+function handleFile(file) {
+    selectedFile = file;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        show("previewSection");
+        hide("resultCard");
+    };
+    reader.readAsDataURL(file);
 }
 
-// rest SAME...
+// ── ANALYZE ─────────────────────────
+document.getElementById("analyzeBtn").addEventListener("click", analyze);
+
+async function analyze() {
+    if (!selectedFile) {
+        alert("Please select an image first");
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("image", selectedFile);
+
+    show("loading");
+    hide("resultCard");
+
+    try {
+        const res = await fetch(`/predict`, {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+            alert("Error: " + (data.error || "Something went wrong"));
+            return;
+        }
+
+        displayResult(data);
+        show("resultCard");
+
+    } catch (err) {
+        alert("Cannot reach backend");
+        console.error(err);
+    } finally {
+        hide("loading");
+    }
+}
+
+// ── DISPLAY RESULT ─────────────────────────
+function displayResult(data) {
+    document.getElementById("diseaseName").textContent = data.disease.display_name;
+    document.getElementById("cropTag").textContent = data.disease.crop;
+    document.getElementById("description").textContent = data.disease.description;
+    document.getElementById("treatment").textContent = data.disease.treatment;
+    document.getElementById("confText").textContent = data.confidence + "%";
+
+    document.getElementById("confFill").style.width = data.confidence + "%";
+}
+
+// ── RESET ─────────────────────────
+document.getElementById("resetBtn").addEventListener("click", () => {
+    selectedFile = null;
+    previewImg.src = "";
+    hide("previewSection");
+    hide("resultCard");
+});
+
+// ── HELPERS ─────────────────────────
+function show(id) {
+    document.getElementById(id).style.display = "block";
+}
+
+function hide(id) {
+    document.getElementById(id).style.display = "none";
+}
 
 });
